@@ -1,0 +1,67 @@
+services:
+  # Web service - Flask application
+  - type: web
+    name: spotify-popularity-tracker
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: FLASK_SECRET_KEY
+        sync: false
+      - key: SPOTIFY_CLIENT_ID
+        sync: false
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.sendgrid.net
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        value: apikey
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+      - key: SCHEDULER_TIMEZONE
+        value: UTC
+      - key: POPULARITY_FETCH_TIME
+        value: 09:00
+      - key: REPORT_SEND_TIME
+        value: 10:00
+
+  # Background worker - Scheduled tasks
+  - type: worker
+    name: spotify-popularity-tracker-worker
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python worker.py
+    envVars:
+      - key: FLASK_SECRET_KEY
+        sync: false
+      - key: SPOTIFY_CLIENT_ID
+        sync: false
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.sendgrid.net
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        value: apikey
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+      - key: SCHEDULER_TIMEZONE
+        value: UTC
+      - key: POPULARITY_FETCH_TIME
+        value: 09:00
+      - key: REPORT_SEND_TIME
+        value: 10:00
+
+databases:
+  - name: spotify-tracker-db
+    databaseName: spotify_tracker
+    user: spotify_tracker_user
+    plan: free
+

@@ -14,9 +14,19 @@ class Config:
     SECRET_KEY = os.getenv('FLASK_SECRET_KEY', 'dev-secret-key-change-in-production')
     
     # Database configuration
-    BASE_DIR = Path(__file__).parent
-    DATABASE_PATH = os.getenv('DATABASE_PATH', 'spotify_tracker.db')
-    SQLALCHEMY_DATABASE_URI = f'sqlite:///{BASE_DIR / DATABASE_PATH}'
+    # Use PostgreSQL if DATABASE_URL is set (Render provides this), otherwise use SQLite for local dev
+    DATABASE_URL = os.getenv('DATABASE_URL')
+    if DATABASE_URL:
+        # Render provides DATABASE_URL in format: postgresql://user:pass@host:port/dbname
+        # SQLAlchemy needs postgresql:// (not postgres://)
+        if DATABASE_URL.startswith('postgres://'):
+            DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+        SQLALCHEMY_DATABASE_URI = DATABASE_URL
+    else:
+        # Local development with SQLite
+        BASE_DIR = Path(__file__).parent
+        DATABASE_PATH = os.getenv('DATABASE_PATH', 'spotify_tracker.db')
+        SQLALCHEMY_DATABASE_URI = f'sqlite:///{BASE_DIR / DATABASE_PATH}'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Spotify API configuration

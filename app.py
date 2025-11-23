@@ -15,10 +15,10 @@ app.config.from_object(Config)
 db = Database()
 spotify_client = SpotifyClient()
 email_service = EmailService()
-scheduler = TaskScheduler()
 
-# Start scheduler
-scheduler.start()
+# Note: Scheduler runs in separate worker process (worker.py)
+# On Render, use the background worker service
+# For local development, run: python worker.py (in separate terminal)
 
 
 @app.route('/')
@@ -248,7 +248,9 @@ def reports():
 def fetch_all_popularity():
     """Manually trigger popularity fetch for all tracks."""
     try:
-        scheduler.fetch_all_tracks_popularity()
+        # Create temporary scheduler instance for manual trigger
+        temp_scheduler = TaskScheduler()
+        temp_scheduler.fetch_all_tracks_popularity()
         return jsonify({'success': True, 'message': 'Popularity fetch completed'})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -277,6 +279,5 @@ if __name__ == '__main__':
         print(f"Configuration error: {e}")
         print("Please check your .env file and ensure all required variables are set.")
     except KeyboardInterrupt:
-        scheduler.stop()
         print("\nApplication stopped.")
 

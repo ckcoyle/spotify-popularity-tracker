@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Tracks - Spotify Popularity Tracker{% endblock %}
+
+{% block content %}
+<div class="tracks-page">
+    <h1>Tracks Management</h1>
+    
+    <div class="section">
+        <h2>Add New Track</h2>
+        <div class="add-track-form">
+            <div class="form-group">
+                <label for="search-query">Search for a track:</label>
+                <div class="search-container">
+                    <input type="text" id="search-query" class="form-control" placeholder="Enter track name or artist...">
+                    <button onclick="searchTracks()" class="btn btn-primary">Search</button>
+                </div>
+            </div>
+            
+            <div id="search-results" class="search-results"></div>
+            
+            <div class="form-group">
+                <label for="spotify-id">Or add by Spotify ID/URI:</label>
+                <div class="input-group">
+                    <input type="text" id="spotify-id" class="form-control" placeholder="Spotify Track ID or URI">
+                    <button onclick="addTrackById()" class="btn btn-primary">Add Track</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>Your Tracks</h2>
+        {% if tracks %}
+            <div class="tracks-list">
+                {% for track in tracks %}
+                <div class="track-item" data-track-id="{{ track.id }}">
+                    <div class="track-info">
+                        <h3>{{ track.name }}</h3>
+                        <p class="track-artist">{{ track.artist }}</p>
+                        <p class="track-id">Spotify ID: {{ track.spotify_id }}</p>
+                    </div>
+                    <div class="track-actions">
+                        <button onclick="refreshPopularity({{ track.id }})" class="btn btn-sm btn-secondary">Refresh Popularity</button>
+                        <button onclick="viewHistory({{ track.id }})" class="btn btn-sm btn-secondary">View History</button>
+                        <button onclick="deleteTrack({{ track.id }})" class="btn btn-sm btn-danger">Delete</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="empty-state">No tracks yet. Add your first track above.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+async function searchTracks() {
+    const query = document.getElementById('search-query').value.trim();
+    if (!query) {
+        alert('Please enter a search query');
+        return;
+    }
+    
+    const resultsDiv = document.getElementById('search-results');
+    resultsDiv.innerHTML = '<p>Searching...</p>';
+    
+    try {
+        const response = await fetch(`/tracks/search?q=${encodeURIComponent(query)}`);
+        const data = await response.json();
+        
+        if (data.success && data.results.length > 0) {
+            let html = '<h3>Search Results:</h3><div class="search-results-list">';
+            data.results.forEach(track => {
+                html += `
+                    <div class="search-result-item">
+                        <div class="result-info">
+                            <strong>${track.name}</strong> by ${track.artist}
+                            <br><small>Popularity: ${track.popularity}/100</small>
+                        </div>
+                        <button onclick="addTrack('${track.spotify_id}')" class="btn btn-sm btn-primary">Add</button>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            resultsDiv.innerHTML = html;
+        } else {
+            resultsDiv.innerHTML = '<p>No results found.</p>';
+        }
+    } catch (error) {
+        resultsDiv.innerHTML = '<p class="error">Error searching: ' + error.message + '</p>';
+    }
+}
+
+async function addTrack(spotifyId) {
+    try {
+        const response = await fetch('/tracks/add', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({spotify_id: spotifyId})
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Track added successfully!');
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+}
+
+async function addTrackById() {
+    const spotifyId = document.getElementById('spotify-id').value.trim();
+    if (!spotifyId) {
+        alert('Please enter a Spotify ID or URI');
+        return;
+    }
+    await addTrack(spotifyId);
+}
+
+async function refreshPopularity(trackId) {
+    try {
+        const response = await fetch(`/tracks/${trackId}/refresh`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            alert(`Popularity refreshed: ${data.popularity}/100`);
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+}
+
+async function viewHistory(trackId) {
+    try {
+        const response = await fetch(`/tracks/${trackId}/history`);
+        const data = await response.json();
+        
+        if (data.success) {
+            let historyHtml = `<h3>Popularity History: ${data.track.name}</h3>`;
+            if (data.history.length > 0) {
+                historyHtml += '<table class="history-table"><thead><tr><th>Date</th><th>Popularity</th></tr></thead><tbody>';
+                data.history.forEach(entry => {
+                    historyHtml += `<tr><td>${entry.date}</td><td>${entry.popularity}</td></tr>`;
+                });
+                historyHtml += '</tbody></table>';
+            } else {
+                historyHtml += '<p>No history available yet.</p>';
+            }
+            
+            // Show in modal or alert
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <span class="close" onclick="this.parentElement.parentElement.remove()">&times;</span>
+                    ${historyHtml}
+                </div>
+            `;
+            document.body.appendChild(modal);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+}
+
+async function deleteTrack(trackId) {
+    if (!confirm('Are you sure you want to delete this track?')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/tracks/${trackId}/delete`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Track deleted successfully');
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+}
+
+// Allow Enter key to trigger search
+document.getElementById('search-query').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        searchTracks();
+    }
+});
+
+document.getElementById('spotify-id').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        addTrackById();
+    }
+});
+</script>
+{% endblock %}
+

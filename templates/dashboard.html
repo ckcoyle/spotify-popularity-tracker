@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Spotify Popularity Tracker{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <h1>Dashboard</h1>
+    
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value">{{ total_tracks }}</div>
+            <div class="stat-label">Total Tracks</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ total_clients }}</div>
+            <div class="stat-label">Total Clients</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ tracks_with_data }}</div>
+            <div class="stat-label">Tracks with Data</div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>Recent Tracks</h2>
+        {% if tracks %}
+            <div class="tracks-grid">
+                {% for track in tracks %}
+                <div class="track-card">
+                    <div class="track-header">
+                        <h3>{{ track.name }}</h3>
+                        <span class="track-artist">{{ track.artist }}</span>
+                    </div>
+                    <div class="track-popularity">
+                        {% if track.latest_popularity is not none %}
+                            <div class="popularity-value">{{ track.latest_popularity }}</div>
+                            <div class="popularity-label">/ 100</div>
+                        {% else %}
+                            <div class="popularity-value no-data">No data</div>
+                        {% endif %}
+                    </div>
+                    <div class="track-actions">
+                        <a href="{{ url_for('track_history', track_id=track.id) }}" class="btn btn-sm btn-secondary">View History</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="empty-state">No tracks yet. <a href="{{ url_for('tracks') }}">Add your first track</a></p>
+        {% endif %}
+    </div>
+
+    <div class="section">
+        <h2>Quick Actions</h2>
+        <div class="action-buttons">
+            <button onclick="fetchAllPopularity()" class="btn btn-primary">Fetch All Popularity</button>
+            <button onclick="sendAllReports()" class="btn btn-primary">Send All Reports</button>
+        </div>
+    </div>
+</div>
+
+<script>
+async function fetchAllPopularity() {
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = 'Fetching...';
+    
+    try {
+        const response = await fetch('/api/fetch-all-popularity', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Popularity fetch completed successfully!');
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Fetch All Popularity';
+    }
+}
+
+async function sendAllReports() {
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    
+    try {
+        const response = await fetch('/api/send-all-reports', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            alert(data.message);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send All Reports';
+    }
+}
+</script>
+{% endblock %}
+
